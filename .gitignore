@@ -1,0 +1,32 @@
+# Ambientes Virtuais
+venv/
+.venv/
+env/
+ENV/
+*.venv
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Configurações do Django e Banco de Dados Local
+db.sqlite3
+db.sqlite3-journal
+secret_key.txt
+.env
+
+# Arquivos de Mídia (Uploads de Usuários)
+media/
+uploads/
+
+# Arquivos do IDE e sistema operacional
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
+*.pot
+*.pyc

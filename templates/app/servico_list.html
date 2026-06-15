@@ -1,0 +1,291 @@
+{% extends 'base.html' %}
+{% load django_bootstrap5 %}
+{% load humanize %}
+
+{% block title %}Painel de Metas e Produção{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
+    <h1>Painel de Metas e Produção</h1>
+    
+    {# Regra 4: Apenas Financeiro (ou Staff) pode lançar novos serviços #}
+    {% if user.profile.is_financeiro or user.is_staff %}
+    <a href="{% url 'app:servico-create' %}" class="btn btn-primary mt-2 mt-md-0">
+        <i class="bi bi-plus-lg"></i> Registrar Novo Serviço
+    </a>
+    {% endif %}
+</div>
+
+{# --- 1. FILTRO DE MÊS E ANO --- #}
+<div class="card mb-4 bg-light">
+    <div class="card-body py-3">
+        <form method="get" action="{% url 'app:servico-list' %}" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label for="id_mes" class="form-label fw-bold">Mês Base</label>
+                <select name="mes" id="id_mes" class="form-select">
+                    {% for num, nome in meses_disponiveis %}
+                        <option value="{{ num }}" {% if num|stringformat:"s" == mes_selecionado|stringformat:"s" %}selected{% endif %}>{{ nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="id_ano" class="form-label fw-bold">Ano Base</label>
+                <select name="ano" id="id_ano" class="form-select">
+                    {% for ano in anos_disponiveis %}
+                        <option value="{{ ano|stringformat:'d' }}" {% if ano|stringformat:"s" == ano_selecionado|stringformat:"s" %}selected{% endif %}>{{ ano|stringformat:"d" }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-funnel"></i> Aplicar Filtros
+                </button>
+                
+                <a href="{% url 'app:servico-list' %}" class="btn btn-outline-secondary flex-grow-1">
+                    <i class="bi bi-arrow-clockwise"></i> Mês Atual
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{# --- CARD DE ÚLTIMA ATUALIZAÇÃO --- #}
+{% if ultimo_lancamento %}
+<div class="alert alert-info d-flex align-items-center justify-content-between shadow-sm border-0 mb-4" role="alert">
+    <div>
+        <i class="bi bi-clock-history fs-4 me-2"></i>
+        <span class="fw-bold">Último lançamento realizado:</span>
+        <span class="ms-1">{{ ultimo_lancamento.data_registro|date:"d/m/Y \à\s H:i" }}</span>
+        <span class="mx-2">|</span>
+        <span>Responsável: <strong>{{ ultimo_lancamento.fechado_por.get_full_name|default:ultimo_lancamento.fechado_por.username }}</strong></span>
+    </div>
+    <div class="text-end">
+        <small class="text-muted">Cliente: {{ ultimo_lancamento.cliente.razao_social }}</small>
+    </div>
+</div>
+{% endif %}
+
+{# --- ALERTA DE SEM LANÇAMENTOS --- #}
+{% if sem_lancamentos %}
+<div class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+    <strong>Atenção:</strong> Nenhum serviço/transporte encontrado para o período selecionado (Mês: {{ mes_selecionado }} / Ano: {{ ano_selecionado }}).
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+{# --- 2. LOOP POR FILIAIS (MATRIZ, PB, GO) --- #}
+{% for codigo_filial, dados_filial in dados_por_filial.items %}
+<div class="card mb-4 border-0 shadow-sm">
+    <div class="card-header text-white py-2
+        {% if codigo_filial == 'MATRIZ_SP' %}bg-primary
+        {% elif codigo_filial == 'FILIAL_PB' %}bg-success
+        {% else %}bg-warning text-dark{% endif %}">
+        
+        {# --- CABEÇALHO ALINHADO COM AS COLUNAS --- #}
+        <div class="d-flex align-items-center w-100">
+            
+            {# Coluna 1: Nome da Filial (40%) #}
+            <div style="width: 40%;" class="d-flex align-items-center">
+                <h5 class="mb-0 text-truncate">
+                    {% if codigo_filial == 'MATRIZ_SP' %}
+                        <i class="bi bi-building me-2"></i> MATRIZ E FILIAL SP
+                    {% elif codigo_filial == 'FILIAL_PB' %}
+                        <i class="bi bi-geo-alt me-2"></i> FILIAL PB
+                    {% else %}
+                        <i class="bi bi-geo-alt me-2"></i> FILIAL GO
+                    {% endif %}
+                </h5>
+            </div>
+
+            {# Coluna 2: Total Meta (20%) #}
+            <div class="text-end px-1" style="width: 20%;">
+                <div style="line-height: 1; opacity: 0.8; font-size: 0.75rem;">META TOTAL</div>
+                <div class="fw-bold fs-6">R$ {{ dados_filial.total_meta|floatformat:2|intcomma }}</div>
+            </div>
+
+            {# Coluna 3: Total Faturado (20%) #}
+            <div class="text-end px-1" style="width: 20%;">
+                <div style="line-height: 1; opacity: 0.8; font-size: 0.75rem;">FAT. TOTAL</div>
+                <div class="fw-bold fs-6">R$ {{ dados_filial.total_fat|floatformat:2|intcomma }}</div>
+            </div>
+
+            {# Coluna 4: Status % (10%) - NOVO #}
+            <div class="text-center px-1" style="width: 10%;">
+                <div style="line-height: 1; opacity: 0.8; font-size: 0.75rem;">STATUS</div>
+                <div class="fw-bold">
+                    {% if dados_filial.percentual_total >= 100 %}
+                        <span class="badge bg-white text-success border border-success">{{ dados_filial.percentual_total|floatformat:0 }}%</span>
+                    {% else %}
+                        <span class="badge bg-white text-dark border border-secondary">{{ dados_filial.percentual_total|floatformat:0 }}%</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {# Coluna 5: Espaço vazio (10% para alinhar com Ações) #}
+            <div style="width: 10%;"></div>
+        </div>
+    </div>
+    
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="border-collapse: collapse; table-layout: fixed; width: 100%;">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 40%;">Cliente</th>
+                        <th class="text-end" style="width: 20%;">Meta do Mês (R$)</th>
+                        <th class="text-end" style="width: 20%;">Realizado (R$)</th>
+                        <th class="text-center" style="width: 10%;">Status</th>
+                        <th style="width: 10%;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in dados_filial.clientes %}
+                    <tr class="align-middle cursor-pointer" 
+                        data-bs-toggle="collapse" 
+                        data-bs-target="#collapse-{{ item.cliente.id }}" 
+                        aria-expanded="false" 
+                        style="cursor: pointer;">
+                        
+                        <td class="fw-bold text-primary text-truncate">
+                            <i class="bi bi-chevron-down me-2 small"></i>
+                            {{ item.cliente.razao_social }}
+                        </td>
+                        <td class="text-end">
+                            {% if item.tem_meta %}
+                                R$ {{ item.meta.valor|floatformat:2|intcomma }}
+                            {% else %}
+                                <span class="text-muted small">Sem Meta</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-bold {% if item.faturamento_bruto >= item.meta.valor and item.tem_meta %}text-success{% endif %}">
+                            R$ {{ item.faturamento_bruto|floatformat:2|intcomma }}
+                        </td>
+                        <td class="text-center">
+                            {% if not item.tem_meta %}
+                                <span class="badge bg-secondary">N/A</span>
+                            {% elif item.percentual_atingido >= 100 %}
+                                <span class="badge bg-success">Atingida</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ item.percentual_atingido|floatformat:0 }}%</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-muted small">
+                            Ver detalhes
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td colspan="5" class="p-0 border-0">
+                            <div class="collapse bg-light border-bottom" id="collapse-{{ item.cliente.id }}">
+                                <div class="p-4">
+                                    <div class="row g-4">
+                                        {# Coluna 1: Dados de Produção #}
+                                        <div class="col-md-4 border-end">
+                                            <h6 class="text-muted text-uppercase small fw-bold mb-3">Produção</h6>
+                                            <ul class="list-group list-group-flush bg-transparent">
+                                                <li class="list-group-item bg-transparent d-flex justify-content-between px-0">
+                                                    <span>1. Qtd Viagens:</span>
+                                                    <span class="fw-bold">{{ item.total_viagens }}</span>
+                                                </li>
+                                                <li class="list-group-item bg-transparent d-flex justify-content-between px-0">
+                                                    <span>2. Valor Acumulado:</span>
+                                                    <span class="fw-bold text-primary">R$ {{ item.faturamento_bruto|floatformat:2|intcomma }}</span>
+                                                </li>
+                                                <li class="list-group-item bg-transparent px-0 mt-2">
+                                                    <div class="d-grid">
+                                                        <button class="btn btn-outline-info btn-sm"
+                                                                hx-get="{% url 'app:servico-historico-modal' item.cliente.id mes_selecionado ano_selecionado %}"
+                                                                hx-target="#main-modal-content"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#main-modal">
+                                                            <i class="bi bi-clock-history"></i> Ver Histórico de Viagens
+                                                        </button>
+                                                    </div>
+                                                </li>
+                                            </ul>
+                                        </div>
+
+                                        {# Coluna 2: Dados da Meta #}
+                                        <div class="col-md-4 border-end">
+                                            <h6 class="text-muted text-uppercase small fw-bold mb-3">Performance da Meta</h6>
+                                            {% if item.tem_meta %}
+                                                <div class="mb-3">
+                                                    <div class="d-flex justify-content-between small mb-1">
+                                                        <span>3. Já Faturado:</span>
+                                                        <span class="fw-bold">{{ item.percentual_atingido|floatformat:1 }}%</span>
+                                                    </div>
+                                                    <div class="progress" style="height: 10px;">
+                                                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ item.percentual_atingido|floatformat:0 }}%"></div>
+                                                    </div>
+                                                </div>
+                                                <ul class="list-group list-group-flush bg-transparent">
+                                                    <li class="list-group-item bg-transparent d-flex justify-content-between px-0">
+                                                        <span>4. Falta para Meta (%):</span>
+                                                        <span class="fw-bold text-danger">{{ item.percentual_faltante|floatformat:1 }}%</span>
+                                                    </li>
+                                                    <li class="list-group-item bg-transparent d-flex justify-content-between px-0">
+                                                        <span>Valor Faltante (R$):</span>
+                                                        <span class="fw-bold text-danger">R$ {{ item.valor_faltante|floatformat:2|intcomma }}</span>
+                                                    </li>
+                                                    <li class="list-group-item bg-transparent d-flex justify-content-between px-0">
+                                                        <span>5. Meta Diária ({{ item.dias_uteis_meta }} dias úteis):</span>
+                                                        <span class="fw-bold">R$ {{ item.meta_diaria|floatformat:2|intcomma }}</span>
+                                                    </li>
+                                                </ul>
+                                            {% else %}
+                                                <div class="alert alert-warning py-2 small">
+                                                    Nenhuma meta definida para este mês.
+                                                    {% if user.is_staff or user.profile.is_financeiro %}
+                                                    <a href="{% url 'app:meta-create' %}" class="alert-link">Definir agora</a>.
+                                                    {% endif %}
+                                                </div>
+                                            {% endif %}
+                                        </div>
+
+                                        {# Coluna 3: Calculadora #}
+                                        <div class="col-md-4">
+                                            <h6 class="text-muted text-uppercase small fw-bold mb-3">6. Meta Diária Corrigida</h6>
+                                            {% if item.tem_meta and item.valor_faltante > 0 %}
+                                                <div class="bg-white p-3 border rounded">
+                                                    <div class="mb-2">
+                                                        <small class="text-muted">Dias úteis restantes:</small>
+                                                        <span class="fw-bold d-block">{{ item.dias_uteis_restantes }} dia{{ item.dias_uteis_restantes|pluralize }}</span>
+                                                    </div>
+                                                    <div>
+                                                        <small class="text-muted">Precisa faturar por dia:</small>
+                                                        <span class="fs-5 fw-bold text-primary d-block">R$ {{ item.meta_diaria_corrigida|floatformat:2|intcomma }}</span>
+                                                    </div>
+                                                </div>
+                                            {% elif item.tem_meta %}
+                                                <div class="alert alert-success py-2 small">
+                                                    <i class="bi bi-check-circle-fill"></i> Meta já atingida!
+                                                </div>
+                                            {% else %}
+                                                <p class="text-muted small">Requer definição de meta.</p>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    
+                    {% if not dados_filial.clientes %}
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">
+                            Nenhum cliente ou serviço registrado nesta filial para o período selecionado.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+{% endblock %}
+

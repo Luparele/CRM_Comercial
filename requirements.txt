@@ -1,0 +1,9 @@
+django
+django-bootstrap5
+pillow
+reportlab
+xhtml2pdf
+pyhanko
+pandas
+numpy
+requests

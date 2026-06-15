@@ -1,0 +1,73 @@
+{% load static %}{% load django_bootstrap5 %}<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Zenith CRM{% endblock %}</title>
+    
+    {% bootstrap_css %}
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+    <link href="{% static 'app/css/print.css' %}" rel="stylesheet" media="print">
+
+    <style>
+        /* Remove margens e garante altura total */
+        html, body {
+            height: 100%;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow-x: hidden;
+        }
+
+        /* Garante que a navbar cole no topo absoluto */
+        .navbar {
+            margin-top: 0 !important;
+            top: 0 !important;
+        }
+        
+        /* Remove margem do container principal para ele não empurrar nada */
+        main.container {
+            margin-top: 1.5rem;
+        }
+    </style>
+</head>
+<body class="d-flex flex-column">
+
+    {# A Navbar deve ser o primeiro elemento visual #}
+    {% include 'app/partials/_navbar.html' %}
+
+    <main class="container flex-grow-1">
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer class="mt-auto py-3 bg-light text-center">
+        <div class="container">
+            <span class="text-muted">
+                <a href="{% url 'app:direitos' %}" class="text-muted text-decoration-none">Transbirday Logistica</a> &copy; {% now "Y" %}
+            </span>
+        </div>
+    </footer>
+    
+    <div class="modal fade" id="main-modal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content" id="main-modal-content"></div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="secondary-modal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content" id="secondary-modal-content"></div>
+        </div>
+    </div>
+
+    {% bootstrap_javascript %}
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+
+    {% block javascript %}{% endblock %}
+</body>
+</html>
