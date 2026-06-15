@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('app', '0015_merge_20260615_1004'),
+        ('app', '0014_profile_filial_gerente_alter_profile_setor'),
     ]
 
     operations = [
