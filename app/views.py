@@ -830,13 +830,13 @@ class ClienteListView(LoginRequiredMixin, ListView):
 
         # 1. Representante vê apenas os seus
         if self.request.user.profile.is_representante:
-            queryset = Cliente.objects.filter(cadastrado_por=self.request.user)
+            queryset = Cliente.objects.filter(cadastrado_por=self.request.user, ativo=True)
         # 2. Gerente Regional vê apenas os da sua filial [NOVO]
         elif self.request.user.profile.is_gerente_regional:
-            queryset = Cliente.objects.filter(filial=self.request.user.profile.filial_gerente)
+            queryset = Cliente.objects.filter(filial=self.request.user.profile.filial_gerente, ativo=True)
         # 3. Financeiro/Comercial/Admin veem todos
         else:
-            queryset = Cliente.objects.all()
+            queryset = Cliente.objects.filter(ativo=True)
 
         # Filtro extra por representante (dropdown da tela)
         if not self.request.user.profile.is_representante and representante_filtro:
@@ -941,6 +941,18 @@ class ClienteDeleteView(LoginRequiredMixin, ClienteEditorMixin, DeleteView):
     template_name = 'app/cliente_confirm_delete.html'
     success_url = reverse_lazy('app:cliente-list')
 
+    def form_valid(self, form):
+        self.object = self.get_object()
+        self.object.ativo = False
+        self.object.save()
+        return redirect(self.success_url)
+
+    def delete(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        self.object.ativo = False
+        self.object.save()
+        return redirect(self.success_url)
+
 # --- VIEWS DE SERVIÇOS (TOTALMENTE MODIFICADA) ---
 
 # --- CORREÇÃO: Removemos 'GerenteRegionalRequiredMixin' para liberar acesso ao Financeiro ---
@@ -1039,6 +1051,11 @@ class ServicoListView(LoginRequiredMixin, ListView):
         for cliente in clientes:
             meta = metas_map.get(cliente.id)
             servicos_cliente = servicos_map.get(cliente.id, [])
+            
+            # --- REGRA DE EXIBIÇÃO: Clientes inativos só aparecem se tiverem serviços ou metas no mês ---
+            if not cliente.ativo and not servicos_cliente and not meta:
+                continue
+                
             total_viagens = sum(s.quantidade for s in servicos_cliente)
             faturamento_bruto = sum(s.valor for s in servicos_cliente)
             

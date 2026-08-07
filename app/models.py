@@ -147,6 +147,7 @@ class Cliente(models.Model):
         verbose_name="Cadastrado Por"
     )
     data_cadastro = models.DateTimeField(auto_now_add=True, verbose_name="Data de Cadastro")
+    ativo = models.BooleanField(default=True, verbose_name="Ativo")
     
     def __str__(self):
         return f"{self.razao_social} ({self.get_filial_display()})"

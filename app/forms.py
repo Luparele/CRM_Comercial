@@ -102,10 +102,10 @@ class ServicoForm(forms.ModelForm):
         if user:
             # Se for admin ou Financeiro ou Comercial
             if user.is_staff or user.profile.setor in ['FINANCEIRO', 'COMERCIAL', 'ADMIN']:
-                self.fields['cliente'].queryset = Cliente.objects.all().order_by('razao_social')
+                self.fields['cliente'].queryset = Cliente.objects.filter(ativo=True).order_by('razao_social')
             else:
                 # Se for Representante
-                self.fields['cliente'].queryset = Cliente.objects.filter(cadastrado_por=user).order_by('razao_social')
+                self.fields['cliente'].queryset = Cliente.objects.filter(cadastrado_por=user, ativo=True).order_by('razao_social')
 
 class FeriadoForm(forms.ModelForm):
     class Meta:
@@ -123,7 +123,7 @@ class MetaForm(forms.ModelForm):
         
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['cliente'].queryset = Cliente.objects.order_by('razao_social')
+        self.fields['cliente'].queryset = Cliente.objects.filter(ativo=True).order_by('razao_social')
 
 class CustomAuthenticationForm(AuthenticationForm):
     def confirm_login_allowed(self, user):
