@@ -24,6 +24,9 @@
         {% bootstrap_field form.duracao_meses %}
         {% bootstrap_field form.viagens_aproximadas %}
         {% bootstrap_field form.valor_medio_viagem %}
+        {% if form.delegado_a %}
+            {% bootstrap_field form.delegado_a %}
+        {% endif %}
         <p class="form-text text-muted mt-2">O "Valor Total" será calculado automaticamente.</p>
     </div>
     <div class="modal-footer">

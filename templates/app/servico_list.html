@@ -75,6 +75,16 @@
 </div>
 {% endif %}
 
+{# --- FILTRO DE EXIBIÇÃO DE CLIENTES --- #}
+<div class="mb-3 d-flex align-items-center">
+    <label for="filtro_exibicao" class="fw-bold me-2">Filtrar Clientes:</label>
+    <select id="filtro_exibicao" class="form-select w-auto" onchange="aplicarFiltroClientes()">
+        <option value="todos">Todos os Clientes</option>
+        <option value="com_meta" selected>Somente com Metas</option>
+        <option value="com_faturamento">Somente com faturamentos</option>
+    </select>
+</div>
+
 {# --- 2. LOOP POR FILIAIS (MATRIZ, PB, GO) --- #}
 {% for codigo_filial, dados_filial in dados_por_filial.items %}
 <div class="card mb-4 border-0 shadow-sm">
@@ -142,11 +152,13 @@
                 </thead>
                 <tbody>
                     {% for item in dados_filial.clientes %}
-                    <tr class="align-middle cursor-pointer" 
+                    <tr class="align-middle cursor-pointer tr-cliente-main" 
                         data-bs-toggle="collapse" 
                         data-bs-target="#collapse-{{ item.cliente.id }}" 
                         aria-expanded="false" 
-                        style="cursor: pointer;">
+                        style="cursor: pointer;"
+                        data-tem-meta="{{ item.tem_meta|yesno:'true,false' }}"
+                        data-tem-faturamento="{% if item.faturamento_bruto > 0 %}true{% else %}false{% endif %}">
                         
                         <td class="fw-bold text-primary text-truncate">
                             <i class="bi bi-chevron-down me-2 small"></i>
@@ -176,7 +188,9 @@
                         </td>
                     </tr>
 
-                    <tr>
+                    <tr class="tr-cliente-detail"
+                        data-tem-meta="{{ item.tem_meta|yesno:'true,false' }}"
+                        data-tem-faturamento="{% if item.faturamento_bruto > 0 %}true{% else %}false{% endif %}">
                         <td colspan="5" class="p-0 border-0">
                             <div class="collapse bg-light border-bottom" id="collapse-{{ item.cliente.id }}">
                                 <div class="p-4">
@@ -287,5 +301,40 @@
 </div>
 {% endfor %}
 
+<script>
+function aplicarFiltroClientes() {
+    const filtro = document.getElementById('filtro_exibicao').value;
+    const linhasPrincipais = document.querySelectorAll('.tr-cliente-main');
+    const linhasDetalhe = document.querySelectorAll('.tr-cliente-detail');
+
+    for (let i = 0; i < linhasPrincipais.length; i++) {
+        const linhaPrincipal = linhasPrincipais[i];
+        const linhaDetalhe = linhasDetalhe[i];
+        
+        const temMeta = linhaPrincipal.getAttribute('data-tem-meta') === 'true';
+        const temFaturamento = linhaPrincipal.getAttribute('data-tem-faturamento') === 'true';
+
+        let mostrar = true;
+        if (filtro === 'com_meta') {
+            mostrar = temMeta;
+        } else if (filtro === 'com_faturamento') {
+            mostrar = temFaturamento;
+        }
+
+        if (mostrar) {
+            linhaPrincipal.style.display = '';
+            if (linhaDetalhe) linhaDetalhe.style.display = '';
+        } else {
+            linhaPrincipal.style.display = 'none';
+            if (linhaDetalhe) linhaDetalhe.style.display = 'none';
+        }
+    }
+}
+
+// Aplica o filtro padrão ao carregar a página
+document.addEventListener('DOMContentLoaded', function() {
+    aplicarFiltroClientes();
+});
+</script>
 {% endblock %}
 

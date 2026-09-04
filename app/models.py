@@ -301,6 +301,15 @@ class Prospeccao(models.Model):
     criado_por = models.ForeignKey(User, related_name='prospeccoes_criadas', on_delete=models.PROTECT)
     data_criacao = models.DateTimeField(default=timezone.now)
     
+    delegado_a = models.ForeignKey(
+        User, 
+        related_name='prospeccoes_delegadas', 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True, 
+        verbose_name="Delegado a (Representante)"
+    )
+    
     iniciado_por = models.ForeignKey(User, related_name='prospeccoes_iniciadas', on_delete=models.PROTECT, null=True, blank=True)
     data_inicio_negociacao = models.DateTimeField(null=True, blank=True)
     
@@ -317,6 +326,21 @@ class Prospeccao(models.Model):
             delta = hoje - self.data_inicio_negociacao.date()
             return delta.days
         return None
+
+    @property
+    def dias_desde_criacao(self):
+        hoje = timezone.now().date()
+        delta = hoje - self.data_criacao.date()
+        return delta.days
+
+    @property
+    def dias_desde_ultima_acao(self):
+        ultima_acao = self.acoes.order_by('-data_registro').first()
+        if ultima_acao:
+            hoje = timezone.now().date()
+            delta = hoje - ultima_acao.data_registro.date()
+            return delta.days
+        return self.dias_desde_criacao
 
     def __str__(self):
         return f"Prospecção para {self.cliente.razao_social} ({self.get_status_display()})"

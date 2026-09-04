@@ -171,7 +171,7 @@ class ProspeccaoForm(forms.ModelForm):
         model = Prospeccao
         fields = [
             'cliente', 'tipo_proposta', 'duracao_meses', 
-            'viagens_aproximadas', 'valor_medio_viagem'
+            'viagens_aproximadas', 'valor_medio_viagem', 'delegado_a'
         ]
 
     def __init__(self, *args, **kwargs):
@@ -185,8 +185,14 @@ class ProspeccaoForm(forms.ModelForm):
         if user:
             if user.is_staff or user.profile.setor in ['COMERCIAL', 'ADMIN']:
                 self.fields['cliente'].queryset = prospects_queryset
+                # Limita delegado_a para ser apenas representantes ativos
+                from django.contrib.auth.models import User
+                self.fields['delegado_a'].queryset = User.objects.filter(profile__setor='REPRESENTANTE', is_active=True).order_by('username')
             else:
                 self.fields['cliente'].queryset = prospects_queryset.filter(cadastrado_por=user)
+                # Remove o campo delegado_a se não for Admin/Comercial
+                if 'delegado_a' in self.fields:
+                    del self.fields['delegado_a']
 
     def clean(self):
         cleaned_data = super().clean()
@@ -223,8 +229,19 @@ class ProspeccaoEditForm(forms.ModelForm):
         model = Prospeccao
         fields = [
             'tipo_proposta', 'duracao_meses', 
-            'viagens_aproximadas', 'valor_medio_viagem'
+            'viagens_aproximadas', 'valor_medio_viagem', 'delegado_a'
         ]
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        if user:
+            if user.is_staff or user.profile.setor in ['COMERCIAL', 'ADMIN']:
+                from django.contrib.auth.models import User
+                self.fields['delegado_a'].queryset = User.objects.filter(profile__setor='REPRESENTANTE', is_active=True).order_by('username')
+            else:
+                if 'delegado_a' in self.fields:
+                    del self.fields['delegado_a']
 
     def clean(self):
         cleaned_data = super().clean()

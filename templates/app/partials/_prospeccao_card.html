@@ -4,10 +4,10 @@
         <h6 class="mb-0 text-truncate" style="max-width: 70%;">{{ prospeccao.cliente.razao_social }}</h6>
         
         <div>
-            {# Contador de dias na etapa #}
-            {% if prospeccao.dias_na_etapa is not None and prospeccao.dias_na_etapa >= 0 %}
-                <span class="badge bg-light text-dark">{{ prospeccao.dias_na_etapa }} dia{{ prospeccao.dias_na_etapa|pluralize }}</span>
-            {% endif %}
+            <div class="d-flex flex-column align-items-end">
+                <span class="badge bg-light text-dark mb-1" style="font-size: 0.70rem;">Criado à: {{ prospeccao.dias_desde_criacao }} dia{{ prospeccao.dias_desde_criacao|pluralize }}</span>
+                <span class="badge bg-light text-dark" style="font-size: 0.70rem;">Última ação à: {{ prospeccao.dias_desde_ultima_acao }} dia{{ prospeccao.dias_desde_ultima_acao|pluralize }}</span>
+            </div>
         </div>
     </div>
     
@@ -16,8 +16,13 @@
         <p class="mb-1"><small>Valor/Viagem: R$ {{ prospeccao.valor_medio_viagem|floatformat:2|intcomma }}</small></p>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mt-2">
-        <small class="text-muted">Por: {{ prospeccao.criado_por.username }}</small>
+    <div class="d-flex justify-content-between align-items-end mt-2">
+        <div class="d-flex flex-column">
+            <small class="text-muted mb-0">Criado por: {{ prospeccao.criado_por.username }}</small>
+            {% if prospeccao.delegado_a %}
+            <small class="text-muted">Delegado à: {{ prospeccao.delegado_a.username }}</small>
+            {% endif %}
+        </div>
         
         {# Botões de Ação #}
         <div>

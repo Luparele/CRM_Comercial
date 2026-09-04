@@ -599,7 +599,7 @@ def get_dashboard_anual(request):
         else:
             valor_meta = None 
 
-        historico_metas.append({ 'mes_ano': mes_nome, 'faturamento': faturamento, 'meta': valor_meta, 'status': status_meta })
+        historico_metas.insert(0, { 'mes_ano': mes_nome, 'faturamento': faturamento, 'meta': valor_meta, 'status': status_meta })
 
     context['anual_bar_labels'] = bar_labels
     context['anual_faturamento_data'] = faturamento_data
@@ -1173,13 +1173,23 @@ class MetaListView(LoginRequiredMixin, ListView):
     context_object_name = 'metas'
 
     def get_queryset(self):
+        hoje = date.today()
+        
         try:
-            year_str = self.request.GET.get('year', str(date.today().year))
+            year_str = self.request.GET.get('year', str(hoje.year))
             self.selected_year = int(year_str.replace('.', ''))
         except (ValueError, TypeError):
-            self.selected_year = date.today().year
+            self.selected_year = hoje.year
+            
+        try:
+            month_str = self.request.GET.get('month', str(hoje.month))
+            self.selected_month = int(month_str.replace('.', '')) if month_str else 0
+        except (ValueError, TypeError):
+            self.selected_month = hoje.month
 
         queryset = Meta.objects.filter(ano=self.selected_year)
+        if self.selected_month > 0:
+            queryset = queryset.filter(mes=self.selected_month)
 
         # 1. Representante vê apenas metas dos clientes dele
         if self.request.user.profile.is_representante:
@@ -1194,6 +1204,7 @@ class MetaListView(LoginRequiredMixin, ListView):
         return queryset.order_by('-mes', 'cliente__razao_social')
 
     def get_context_data(self, **kwargs):
+        import calendar
         context = super().get_context_data(**kwargs)
         
         # Busca anos disponíveis (aqui mantemos global para simplificar, mas a lista filtra ao selecionar)
@@ -1202,7 +1213,10 @@ class MetaListView(LoginRequiredMixin, ListView):
         context['anos_disponiveis'] = list(anos_com_metas)
         if self.selected_year not in context['anos_disponiveis']:
              context['anos_disponiveis'].insert(0, self.selected_year)
+             
         context['selected_year'] = self.selected_year
+        context['selected_month'] = getattr(self, 'selected_month', date.today().month)
+        context['meses_disponiveis'] = [(i, calendar.month_name[i].capitalize()) for i in range(1, 13)]
         return context
 
 # 7. Metas: Só Financeiro define/modifica. Rep vê mas não toca.
@@ -1585,11 +1599,11 @@ def prospeccao_page(request):
     
     if not request.user.profile.is_representante:
         if filtro_representante == 'minhas':
-            base_queryset = base_queryset.filter(criado_por=request.user)
+            base_queryset = base_queryset.filter(Q(criado_por=request.user) | Q(delegado_a=request.user))
         elif filtro_representante != 'todos':
-            base_queryset = base_queryset.filter(criado_por_id=filtro_representante)
+            base_queryset = base_queryset.filter(Q(criado_por_id=filtro_representante) | Q(delegado_a_id=filtro_representante))
     else:
-        base_queryset = base_queryset.filter(criado_por=request.user)
+        base_queryset = base_queryset.filter(Q(criado_por=request.user) | Q(delegado_a=request.user))
 
     if data_inicial:
         base_queryset = base_queryset.filter(data_criacao__gte=data_inicial)
@@ -1633,6 +1647,10 @@ def criar_prospeccao(request):
         if form.is_valid():
             prospeccao = form.save(commit=False)
             prospeccao.criado_por = request.user
+            # O delegado_a já estará no prospeccao caso preenchido (pois formamos com ele)
+            # Se não estiver no form ou for nulo e o usuário for representante, atribuímos a ele
+            if not getattr(prospeccao, 'delegado_a', None) and request.user.profile.is_representante:
+                prospeccao.delegado_a = request.user
             prospeccao.save()
             return HttpResponse(status=204, headers={'HX-Refresh': 'true'})
     else:
@@ -1642,7 +1660,7 @@ def criar_prospeccao(request):
 @login_required
 def detalhe_prospeccao(request, pk):
     prospeccao = get_object_or_404(Prospeccao, pk=pk)
-    if request.user.profile.is_representante and prospeccao.criado_por != request.user:
+    if request.user.profile.is_representante and prospeccao.criado_por != request.user and prospeccao.delegado_a != request.user:
         return HttpResponse(status=403)
         
     context = {
@@ -1735,11 +1753,11 @@ def salvar_cliente_prospeccao(request):
 def editar_prospeccao(request, pk):
     prospeccao = get_object_or_404(Prospeccao, pk=pk)
 
-    if (not request.user.is_staff and prospeccao.criado_por != request.user) or prospeccao.status not in ['NOVA', 'NEGOCIANDO']:
+    if (not request.user.is_staff and prospeccao.criado_por != request.user and prospeccao.delegado_a != request.user) or prospeccao.status not in ['NOVA', 'NEGOCIANDO']:
         return HttpResponse(status=403)
 
     if request.method == 'POST':
-        form = ProspeccaoEditForm(request.POST, instance=prospeccao)
+        form = ProspeccaoEditForm(request.POST, instance=prospeccao, user=request.user)
         if form.is_valid():
             
             changes = []
@@ -1765,7 +1783,7 @@ def editar_prospeccao(request, pk):
 
             return HttpResponse(status=204, headers={'HX-Refresh': 'true'})
     else:
-        form = ProspeccaoEditForm(instance=prospeccao)
+        form = ProspeccaoEditForm(instance=prospeccao, user=request.user)
         
     return render(request, 'app/partials/_prospeccao_edit_form_modal.html', {'form': form, 'prospeccao': prospeccao})
 

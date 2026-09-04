@@ -15,10 +15,19 @@
 
     <div class="card mb-4">
         <div class="card-body">
-            <h5 class="card-title">Filtrar por Ano</h5>
+            <h5 class="card-title">Filtros</h5>
             <form method="get" action="{% url 'app:meta-list' %}">
                 <div class="row g-3 align-items-end">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
+                        <label for="id_month" class="form-label">Mês</label>
+                        <select class="form-select" name="month" id="id_month">
+                            <option value="0">Todos os Meses</option>
+                            {% for num, nome in meses_disponiveis %}
+                                <option value="{{ num }}" {% if num|stringformat:"s" == selected_month|stringformat:"s" %}selected{% endif %}>{{ nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
                         <label for="id_year" class="form-label">Ano</label>
                         <select class="form-select" name="year" id="id_year">
                             {% for ano in anos_disponiveis %}
@@ -26,9 +35,13 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="col-md-4 d-flex">
-                        <button class="btn btn-primary" type="submit">Filtrar</button>
-                        <a href="{% url 'app:meta-list' %}" class="btn btn-secondary ms-2">Limpar</a>
+                    <div class="col-md-3 d-flex">
+                        <button class="btn btn-primary" type="submit">Aplicar</button>
+                        <a href="{% url 'app:meta-list' %}" class="btn btn-secondary ms-2">Mês Atual</a>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="search_cliente" class="form-label">Buscar Cliente</label>
+                        <input type="text" id="search_cliente" class="form-control" placeholder="Digite o nome..." onkeyup="filtrarTabelaPorNome()">
                     </div>
                 </div>
             </form>
@@ -36,7 +49,7 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table table-striped table-hover">
+        <table class="table table-striped table-hover" id="tabela_metas">
             <thead>
                 <tr>
                     <th>Mês</th>
@@ -76,4 +89,25 @@
             </tbody>
         </table>
     </div>
+
+<script>
+function filtrarTabelaPorNome() {
+    let input = document.getElementById('search_cliente');
+    let filter = input.value.toUpperCase();
+    let table = document.getElementById('tabela_metas');
+    let tr = table.getElementsByTagName('tr');
+
+    for (let i = 1; i < tr.length; i++) { // Pula o cabeçalho
+        let td = tr[i].getElementsByTagName('td')[1]; // Coluna do Cliente é o índice 1
+        if (td) {
+            let txtValue = td.textContent || td.innerText;
+            if (txtValue.toUpperCase().indexOf(filter) > -1) {
+                tr[i].style.display = "";
+            } else {
+                tr[i].style.display = "none";
+            }
+        }       
+    }
+}
+</script>
 {% endblock %}
